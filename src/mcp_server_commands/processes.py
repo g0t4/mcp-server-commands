@@ -352,6 +352,8 @@ def _add_remote_shell_hint(kind: str, code: str, result: CallToolResult) -> None
     invocation = re.match(r"^\s*(?:/usr/bin/)?ssh[ \t]+[\w@][\w.@:-]*[ \t]+", code)
     if not invocation:
         return
+    # Xonsh reported both failures, including the retry that explicitly invoked Bash.
+    # https://github.com/g0t4/datasets/blob/368f7706c805cec10feb1f062ef5615d2c61ded9/ask_traces/agents/2026-12/2026-12-08_001/1796748466-trace.jsonl#L85-L88
     remote = code[invocation.end():].lstrip("\"'")
     if re.match(r"(?:/[^\s]+/)?bash(?:\s|$)", remote):
         return
