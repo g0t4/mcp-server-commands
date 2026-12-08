@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import signal
 import sys
 import tempfile
@@ -339,6 +340,27 @@ async def stream(
     return _build_result(process, b"", b"", timed_out, max_output_bytes, bg.captures)
 
 
+def _add_remote_shell_hint(kind: str, code: str, result: CallToolResult) -> None:
+    fields = result.structuredContent
+    if kind != "bash" or not fields or not fields.get("exit_code") or fields.get("timed_out"):
+        return
+    marker = "xonsh: For full traceback set: $XONSH_SHOW_TRACEBACK = True"
+    if marker not in fields.get("stderr", "").splitlines():
+        return
+    # Recognize direct SSH commands conservatively. Avoid guessing option arity
+    # or attributing errors from a compound local command to a particular host.
+    invocation = re.match(r"^\s*(?:/usr/bin/)?ssh[ \t]+[\w@][\w.@:-]*[ \t]+", code)
+    if not invocation:
+        return
+    remote = code[invocation.end():].lstrip("\"'")
+    if re.match(r"(?:/[^\s]+/)?bash(?:\s|$)", remote):
+        return
+    fields["hint"] = (
+        "SSH runs remote commands in the remote login shell. Xonsh reported this failure. "
+        "For Bash syntax, invoke Bash on the remote host (e.g. ssh HOST bash -s with a quoted heredoc)."
+    )
+
+
 async def execute(
     kind: str,
     code: str,
@@ -395,6 +417,7 @@ async def execute(
         async def _collect_result(task: asyncio.Task) -> None:
             try:
                 result = await task
+                _add_remote_shell_hint(kind, code, result)
                 bg.result = result.structuredContent or {}
             except asyncio.CancelledError:
                 bg.error = "cancelled"
@@ -433,9 +456,11 @@ async def execute(
         env=env,
         bash_path=bash_path,
     )
-    return await communicate(
+    result = await communicate(
         process,
         stdin=stdin,
         timeout_seconds=timeout_seconds,
         max_output_bytes=max_output_bytes,
     )
+    _add_remote_shell_hint(kind, code, result)
+    return result

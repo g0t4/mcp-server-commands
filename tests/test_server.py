@@ -512,3 +512,25 @@ async def test_spill_boundary_preserves_small_stream_and_original_bytes(size: in
             assert "stdout_file" not in narrowed.structuredContent
         finally:
             path.unlink()
+
+
+@pytest.mark.parametrize(("command", "status", "stream", "has_hint"), [
+    ("ssh host 'ls \"$d\"'", 1, "stderr", True),
+    ("ssh host bash -s", 1, "stderr", False),
+    ("ssh host 'bash -lc false'", 1, "stderr", False),
+    ("ssh host ls", 0, "stderr", False),
+    ("ssh host ls", 1, "stdout", False),
+    ("echo ssh host", 1, "stderr", False),
+])
+async def test_ssh_xonsh_failure_hint(tmp_path, command, status, stream, has_hint):
+    marker = "xonsh: For full traceback set: $XONSH_SHOW_TRACEBACK = True"
+    ssh = tmp_path / "ssh"
+    ssh.write_text(f"#!/bin/sh\necho '{marker}' >&{2 if stream == 'stderr' else 1}\nexit {status}\n")
+    ssh.chmod(0o755)
+    if command.startswith("echo"):
+        command += f"; echo '{marker}' >&2; exit {status}"
+    result = await execute("bash", command, env={"PATH": f"{tmp_path}:{os.environ['PATH']}"})
+    fields = result.structuredContent
+    assert fields["exit_code"] == status
+    assert marker in fields[stream]
+    assert ("hint" in fields) == has_hint
