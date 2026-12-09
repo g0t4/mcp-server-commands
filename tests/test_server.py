@@ -351,6 +351,21 @@ async def test_run_bash_without_command_is_error() -> None:
     assert "command" in s["error"]
 
 
+async def test_missing_required_argument_error_is_readable() -> None:
+    # Plain validation (not pydantic) gives a concise, actionable message.
+    server = create_server()
+    with pytest.raises(Exception) as exc_info:
+        await server.call_tool("process_status", {})
+    assert "missing required argument 'token'" in str(exc_info.value)
+
+
+async def test_wrong_type_error_is_readable() -> None:
+    server = create_server()
+    with pytest.raises(Exception) as exc_info:
+        await server.call_tool("run_bash", {"command_line": "echo hi", "timeout_seconds": "abc"})
+    assert "'timeout_seconds' must be a number" in str(exc_info.value)
+
+
 @pytest.mark.parametrize("kind", ["bash", "xonsh"])
 @pytest.mark.parametrize("background", [False, True])
 async def test_large_output_is_saved_in_full(kind: str, background: bool) -> None:

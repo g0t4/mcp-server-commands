@@ -12,6 +12,7 @@ from mcp.server.fastmcp import Context, FastMCP
 from mcp.types import CallToolResult, Notification, Tool as MCPTool
 
 from mcp_server_commands.mcp_logging import LogContext
+from mcp_server_commands.plain_validation import PlainValidator
 from mcp_server_commands.processes import (
     DEFAULT_TIMEOUT_SECONDS,
     DEFAULT_MAX_OUTPUT_BYTES,
@@ -287,6 +288,11 @@ def create_server(workdir: str | None = None, bash_path: str | None = None) -> F
             structuredContent={"token": token, "stopped": stopped},
             isError=False,
         )
+
+    # Replace the SDK's pydantic-based argument validation with plain,
+    # human-readable validation (see plain_validation.py).
+    for tool in server._tool_manager.list_tools():
+        tool.fn_metadata = PlainValidator(tool.name, tool.fn, tool.fn_metadata)
 
     return server
 
