@@ -269,9 +269,28 @@ def create_server(workdir: str | None = None, bash_path: str | None = None) -> F
     # human-readable validation (see plain_validation.py). Aliases are
     # tolerated at call time without appearing in the published schema.
     aliases_by_tool = {
-        # Models occasionally call run_bash with "command" instead of
-        # "command_line".
-        "run_bash": {"command": "command_line"},
+        # Models occasionally hallucinate plausible argument names. Fold the
+        # common ones into the canonical parameter instead of failing.
+        "run_bash": {
+            "command": "command_line",
+            "cmd": "command_line",
+            "cmdline": "command_line",
+            "script": "command_line",
+        },
+        "run_xonsh": {
+            "command": "code",
+            "cmd": "code",
+            "source": "code",
+            "script": "code",
+        },
+        "process_status": {
+            "process_token": "token",
+            "id": "token",
+        },
+        "process_stop": {
+            "process_token": "token",
+            "id": "token",
+        },
     }
     for tool in server._tool_manager.list_tools():
         tool.fn_metadata = PlainValidator(

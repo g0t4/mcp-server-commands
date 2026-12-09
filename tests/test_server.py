@@ -325,13 +325,23 @@ async def test_run_bash_via_tool() -> None:
     assert s["stdout"] == "tool\n"
 
 
-async def test_run_bash_accepts_command_alias() -> None:
-    # Some models call run_bash with "command" instead of "command_line".
+@pytest.mark.parametrize("alias", ["command", "cmd", "cmdline", "script"])
+async def test_run_bash_accepts_command_aliases(alias: str) -> None:
+    # Models sometimes hallucinate plausible argument names; fold them in.
     server = create_server()
-    result = await server.call_tool("run_bash", {"command": "echo aliased"})
+    result = await server.call_tool("run_bash", {alias: "echo aliased"})
     s = result.structuredContent or {}
     assert s["exit_code"] == 0
     assert s["stdout"] == "aliased\n"
+
+
+@pytest.mark.parametrize("alias", ["command", "cmd", "source", "script"])
+async def test_run_xonsh_accepts_code_aliases(alias: str) -> None:
+    server = create_server()
+    result = await server.call_tool("run_xonsh", {alias: "print('aliased')"})
+    s = result.structuredContent or {}
+    assert s["exit_code"] == 0
+    assert "aliased" in s["stdout"]
 
 
 async def test_run_bash_schema_does_not_expose_command_alias() -> None:
