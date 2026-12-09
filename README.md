@@ -27,6 +27,14 @@ The bar: if the harness can figure out what the agent meant, recover instead
 of bouncing the error back. Errors that do get raised should be clear enough
 that the agent's next attempt is likely to be right.
 
+The same idea applies to humans at the command line, which has historically
+been about as forgiving as a paperwork office: one typo and you get
+`command not found` with no hint of what you might have meant. We all make
+mistakes. The more a tool bends toward understanding intent — whether the
+caller is a person or an agent — the fewer cycles get wasted on trivial
+corrections, and the more of everyone's attention is left for the actual
+work.
+
 ## `run_bash` tool
 
 The `run_bash` tool runs processes on the host machine via **`command_line`** (string) — executed through the system's default shell (just like typing into `bash`/`fish`/`pwsh`/etc). Shell features like pipes, redirects, and variable expansion all work.
