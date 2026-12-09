@@ -1,3 +1,32 @@
+## Motivation
+
+Agents are very good at what they do. The harness around them should be
+organized from top to bottom for **recovery**: when an agent makes a small
+mistake, the harness should bend toward understanding what they meant rather
+than making them redo something trivial.
+
+This server takes that literally:
+
+- **Argument aliases are tolerated, not punished.** If a model calls
+  `run_bash` with `command` (or `cmd`, `cmdline`, `script`) instead of
+  `command_line`, the call just works. We know what they meant, so we accept
+  it. The canonical names are still what's published in the tool schema —
+  aliases are a safety net, never part of the contract. When both are sent,
+  the canonical name wins.
+- **Validation errors are written for the caller.** A missing argument
+  reports `missing required argument 'command_line'`, not a wall of
+  framework jargon. A human can read it, and a model can act on it to
+  self-correct in one step.
+- **The intent-preserving checks are explicit.** Validation is plain Python
+  (`src/mcp_server_commands/plain_validation.py`), so every tolerance and
+  coercion is a deliberate, auditable choice — including which aliases are
+  accepted and which are deliberately not (e.g. `pid` is *not* an alias for
+  `token`, because `pid` is a real, distinct concept here).
+
+The bar: if the harness can figure out what the agent meant, recover instead
+of bouncing the error back. Errors that do get raised should be clear enough
+that the agent's next attempt is likely to be right.
+
 ## `run_bash` tool
 
 The `run_bash` tool runs processes on the host machine via **`command_line`** (string) — executed through the system's default shell (just like typing into `bash`/`fish`/`pwsh`/etc). Shell features like pipes, redirects, and variable expansion all work.
