@@ -325,6 +325,23 @@ async def test_run_bash_via_tool() -> None:
     assert s["stdout"] == "tool\n"
 
 
+async def test_run_bash_accepts_command_alias() -> None:
+    # Some models call run_bash with "command" instead of "command_line".
+    server = create_server()
+    result = await server.call_tool("run_bash", {"command": "echo aliased"})
+    s = result.structuredContent or {}
+    assert s["exit_code"] == 0
+    assert s["stdout"] == "aliased\n"
+
+
+async def test_run_bash_without_command_is_error() -> None:
+    server = create_server()
+    result = await server.call_tool("run_bash", {})
+    s = result.structuredContent or {}
+    assert result.isError is True
+    assert "command" in s["error"]
+
+
 @pytest.mark.parametrize("kind", ["bash", "xonsh"])
 @pytest.mark.parametrize("background", [False, True])
 async def test_large_output_is_saved_in_full(kind: str, background: bool) -> None:

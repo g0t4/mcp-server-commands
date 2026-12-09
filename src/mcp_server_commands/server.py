@@ -115,13 +115,26 @@ def create_server(workdir: str | None = None, bash_path: str | None = None) -> F
         ),
     )
     async def run_bash(
-        command_line: str,
+        command_line: str | None = None,
+        # Fallback alias: some models call this tool with "command" instead of
+        # "command_line". Accept it rather than failing validation.
+        command: str | None = None,
         cwd: str | None = None,
         stdin_text: str | None = None,
         timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
         background: bool = False,
         ctx: Context | None = None,
     ) -> CallToolResult:
+        resolved_command = command_line if command_line is not None else command
+        if resolved_command is None:
+            return CallToolResult(
+                content=[],
+                structuredContent={
+                    "error": "run_bash requires a command (use 'command_line' "
+                    "or 'command')."
+                },
+                isError=True,
+            )
         token = _token_from_context(ctx)
         on_done = None
         if background and ctx is not None:
@@ -130,7 +143,7 @@ def create_server(workdir: str | None = None, bash_path: str | None = None) -> F
             )
         return await execute(
             "bash",
-            command_line,
+            resolved_command,
             cwd=cwd,
             default_cwd=workdir,
             stdin=stdin_text,
