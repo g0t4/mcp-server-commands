@@ -334,7 +334,8 @@ async def test_run_bash_accepts_command_alias() -> None:
     assert s["stdout"] == "aliased\n"
 
 
-async def test_run_bash_schema_hides_command_alias() -> None:
+async def test_run_bash_schema_does_not_expose_command_alias() -> None:
+    # The alias is tolerated at call time but never published in the schema.
     server = create_server()
     tools = await server.list_tools()
     run_bash_tool = next(t for t in tools if t.name == "run_bash")
@@ -345,10 +346,9 @@ async def test_run_bash_schema_hides_command_alias() -> None:
 
 async def test_run_bash_without_command_is_error() -> None:
     server = create_server()
-    result = await server.call_tool("run_bash", {})
-    s = result.structuredContent or {}
-    assert result.isError is True
-    assert "command" in s["error"]
+    with pytest.raises(Exception) as exc_info:
+        await server.call_tool("run_bash", {})
+    assert "missing required argument 'command_line'" in str(exc_info.value)
 
 
 async def test_missing_required_argument_error_is_readable() -> None:

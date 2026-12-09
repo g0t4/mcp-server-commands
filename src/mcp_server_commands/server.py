@@ -86,21 +86,10 @@ def _strip_titles(node: Any) -> Any:
 class NoRedundantTitlesFastMCP(FastMCP):
     """FastMCP that omits Pydantic's auto-generated ``title`` keys."""
 
-    # Parameters accepted as fallbacks but kept out of the published schema so
-    # clients only see the canonical names.
-    _hidden_params: dict[str, set[str]] = {
-        "run_bash": {"command"},
-    }
-
     async def list_tools(self) -> list[MCPTool]:
         tools = await super().list_tools()
         for tool in tools:
             tool.inputSchema = _strip_titles(tool.inputSchema)
-            hidden = self._hidden_params.get(tool.name)
-            if hidden:
-                properties = tool.inputSchema.get("properties", {})
-                for name in hidden:
-                    properties.pop(name, None)
         return tools
 
 
@@ -127,26 +116,13 @@ def create_server(workdir: str | None = None, bash_path: str | None = None) -> F
         ),
     )
     async def run_bash(
-        command_line: str | None = None,
-        # Fallback alias: some models call this tool with "command" instead of
-        # "command_line". Accept it rather than failing validation.
-        command: str | None = None,
+        command_line: str,
         cwd: str | None = None,
         stdin_text: str | None = None,
         timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
         background: bool = False,
         ctx: Context | None = None,
     ) -> CallToolResult:
-        resolved_command = command_line if command_line is not None else command
-        if resolved_command is None:
-            return CallToolResult(
-                content=[],
-                structuredContent={
-                    "error": "run_bash requires a command (use 'command_line' "
-                    "or 'command')."
-                },
-                isError=True,
-            )
         token = _token_from_context(ctx)
         on_done = None
         if background and ctx is not None:
@@ -155,7 +131,7 @@ def create_server(workdir: str | None = None, bash_path: str | None = None) -> F
             )
         return await execute(
             "bash",
-            resolved_command,
+            command_line,
             cwd=cwd,
             default_cwd=workdir,
             stdin=stdin_text,
@@ -290,9 +266,20 @@ def create_server(workdir: str | None = None, bash_path: str | None = None) -> F
         )
 
     # Replace the SDK's pydantic-based argument validation with plain,
-    # human-readable validation (see plain_validation.py).
+    # human-readable validation (see plain_validation.py). Aliases are
+    # tolerated at call time without appearing in the published schema.
+    aliases_by_tool = {
+        # Models occasionally call run_bash with "command" instead of
+        # "command_line".
+        "run_bash": {"command": "command_line"},
+    }
     for tool in server._tool_manager.list_tools():
-        tool.fn_metadata = PlainValidator(tool.name, tool.fn, tool.fn_metadata)
+        tool.fn_metadata = PlainValidator(
+            tool.name,
+            tool.fn,
+            tool.fn_metadata,
+            aliases=aliases_by_tool.get(tool.name),
+        )
 
     return server
 

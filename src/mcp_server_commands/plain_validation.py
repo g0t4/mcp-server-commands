@@ -21,10 +21,20 @@ from typing import Any, Union, get_args, get_origin
 class PlainValidator:
     """Mimics the slice of the SDK's FuncMetadata that Tool.run depends on."""
 
-    def __init__(self, tool_name: str, fn: Callable[..., Any], inner: Any) -> None:
+    def __init__(
+        self,
+        tool_name: str,
+        fn: Callable[..., Any],
+        inner: Any,
+        aliases: dict[str, str] | None = None,
+    ) -> None:
         self._tool_name = tool_name
         self._fn = fn
         self._inner = inner  # original FuncMetadata, kept for convert_result
+        # Maps tolerated argument names to the real parameter names, e.g.
+        # {"command": "command_line"} for models that hallucinate "command".
+        # Aliases stay out of the published schema entirely.
+        self._aliases = aliases or {}
         self._sig = inspect.signature(fn)
         self._hints = typing.get_type_hints(fn)
 
@@ -45,6 +55,7 @@ class PlainValidator:
     ) -> Any:
         merged: dict[str, Any] = {**(arguments_to_validate or {})}
         merged.update(arguments_to_pass_directly or {})
+        self._apply_aliases(merged)
         kwargs: dict[str, Any] = {}
         for name, param in self._sig.parameters.items():
             if name not in merged:
@@ -55,6 +66,18 @@ class PlainValidator:
         if fn_is_async:
             return await fn(**kwargs)
         return fn(**kwargs)
+
+    def _apply_aliases(self, merged: dict[str, Any]) -> None:
+        """Fold alias keys into their canonical names.
+
+        The canonical name wins if both are present; a lone alias is renamed.
+        """
+        for alias, canonical in self._aliases.items():
+            if alias not in merged:
+                continue
+            value = merged.pop(alias)
+            if canonical not in merged:
+                merged[canonical] = value
 
     def convert_result(self, result: Any) -> Any:
         # Delegate to the SDK's converter (handles CallToolResult passthrough).
