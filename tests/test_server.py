@@ -334,6 +334,15 @@ async def test_run_bash_accepts_command_alias() -> None:
     assert s["stdout"] == "aliased\n"
 
 
+async def test_run_bash_schema_hides_command_alias() -> None:
+    server = create_server()
+    tools = await server.list_tools()
+    run_bash_tool = next(t for t in tools if t.name == "run_bash")
+    properties = run_bash_tool.inputSchema["properties"]
+    assert "command" not in properties
+    assert "command_line" in properties
+
+
 async def test_run_bash_without_command_is_error() -> None:
     server = create_server()
     result = await server.call_tool("run_bash", {})

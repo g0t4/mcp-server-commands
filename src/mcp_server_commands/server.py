@@ -85,10 +85,21 @@ def _strip_titles(node: Any) -> Any:
 class NoRedundantTitlesFastMCP(FastMCP):
     """FastMCP that omits Pydantic's auto-generated ``title`` keys."""
 
+    # Parameters accepted as fallbacks but kept out of the published schema so
+    # clients only see the canonical names.
+    _hidden_params: dict[str, set[str]] = {
+        "run_bash": {"command"},
+    }
+
     async def list_tools(self) -> list[MCPTool]:
         tools = await super().list_tools()
         for tool in tools:
             tool.inputSchema = _strip_titles(tool.inputSchema)
+            hidden = self._hidden_params.get(tool.name)
+            if hidden:
+                properties = tool.inputSchema.get("properties", {})
+                for name in hidden:
+                    properties.pop(name, None)
         return tools
 
 
